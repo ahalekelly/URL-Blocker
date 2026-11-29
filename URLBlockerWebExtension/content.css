@@ -39,15 +39,17 @@ html[data-url-blocker-short-video="instagram"][data-url-blocker-path^="/explore"
 }
 
 /*
-  Facebook: Reels posts and carousels in feeds, Reels nav and shortcut entries, and next/previous controls on a single reel.
-  The mobile layout (iOS Safari) marks video posts from accounts you don't follow with originated_from_recommendation,
-  and ads with sponsored-story-photo.
+  Facebook: Reels, ads, and suggested videos in feeds, Reels nav and tab entries, and next/previous controls on a single reel.
+  Desktop posts are [data-virtualized]; ads carry a call-to-action button, and content.js marks suggested videos.
+  Mobile (iOS Safari) posts are [data-tracking-duration-id]; videos from accounts you don't follow carry
+  originated_from_recommendation, and ads sponsored-story-photo.
 */
-html[data-url-blocker-short-video="facebook"] div[role="feed"] > div:has(a[href*="/reel/"]),
+html[data-url-blocker-short-video="facebook"] [data-virtualized]:has(a[href*="/reel/"]),
+html[data-url-blocker-short-video="facebook"] [data-virtualized]:has([data-ad-rendering-role^="cta"]),
+html[data-url-blocker-short-video="facebook"] [data-virtualized][data-url-blocker-suggested-video],
 html[data-url-blocker-short-video="facebook"] [data-tracking-duration-id]:has([data-mcomponent="MVideo"][data-video-tracking*='"originated_from_recommendation":"1"']),
-html[data-url-blocker-short-video="facebook"] [role="tab"][aria-label^="reels," i],
 html[data-url-blocker-short-video="facebook"] [data-tracking-duration-id]:has([data-testid="sponsored-story-photo"]),
-html[data-url-blocker-short-video="facebook"] div[aria-posinset]:has(a[href*="/reel/"]),
+html[data-url-blocker-short-video="facebook"] [role="tab"][aria-label^="reels," i],
 html[data-url-blocker-short-video="facebook"] [role="navigation"] li:has(a[href*="/reel/"]),
 html[data-url-blocker-short-video="facebook"] [role="navigation"] li:has(a[href*="/reels/"]),
 html[data-url-blocker-short-video="facebook"][data-url-blocker-single-short-video] [aria-label="Next card" i],
@@ -57,11 +59,15 @@ html[data-url-blocker-short-video="facebook"][data-url-blocker-single-short-vide
 
 /*
   Facebook mobile layout: the feed swaps off-screen posts for filler sized from each post's stored height, so a
-  hidden post's height comes back when it scrolls off and the page jumps. Keep every post rendered and fillers empty.
+  hidden post's height comes back when it scrolls off and the page jumps. Keep every post in the layout, skip drawing
+  off-screen ones as Facebook's own content-visibility mode does, and empty the fillers.
   :where keeps these below the hiding rules above.
 */
 html[data-url-blocker-short-video="facebook"] :where([data-type="vscroller"] > .m:not(.displayed)) {
   display: flex !important;
+}
+html[data-url-blocker-short-video="facebook"] :where([data-type="vscroller"] > .m) {
+  content-visibility: auto;
 }
 html[data-url-blocker-short-video="facebook"] :where([data-type="vscroller"] > .filler) {
   height: 0 !important;

@@ -7,6 +7,7 @@
   const SHORT_VIDEO_SITE_ATTRIBUTE = "data-url-blocker-short-video";
   const PATH_ATTRIBUTE = "data-url-blocker-path";
   const SINGLE_SHORT_VIDEO_ATTRIBUTE = "data-url-blocker-single-short-video";
+  const SUGGESTED_VIDEO_ATTRIBUTE = "data-url-blocker-suggested-video";
   const SINGLE_VIDEO_NAVIGATION_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp"]);
   const SILENT_POLLS_BEFORE_COVER = 2;
   const NO_REPLY = "URL Blocker isn't responding.";
@@ -31,6 +32,7 @@
     "white-space: pre-line"
   ].map((rule) => `${rule} !important`).join("; ");
   let singleVideoLocked = false;
+  let suggestedVideoObserver = null;
   let currentPageUrl = location.href;
   // Back/Forward reloads a page with the referrer of the document's first
   // load, which on SPAs is the outside link that opened an earlier page.
@@ -118,6 +120,7 @@
 
     stopped = true;
     setSingleVideoLock(false);
+    setSuggestedVideoMarking(false);
     root.clearInterval(pollId);
     showCover("URL Blocker stopped running on this page.\nReload the page to continue.");
   }
@@ -342,6 +345,7 @@
         html.removeAttribute(SHORT_VIDEO_SITE_ATTRIBUTE);
         html.removeAttribute(PATH_ATTRIBUTE);
         setSingleVideoLock(false);
+        setSuggestedVideoMarking(false);
         return;
       case "sitePage":
       case "videoFeed":
@@ -349,6 +353,7 @@
         html.setAttribute(SHORT_VIDEO_SITE_ATTRIBUTE, shortVideo.site);
         html.setAttribute(PATH_ATTRIBUTE, path);
         setSingleVideoLock(shortVideo.type === "singleVideo");
+        setSuggestedVideoMarking(shortVideo.site === "facebook");
         return;
       default:
         throw new Error(`Unknown short video handling: ${shortVideo.type}`);
@@ -376,6 +381,32 @@
     root.removeEventListener("wheel", swallowScroll, true);
     root.removeEventListener("touchmove", swallowScroll, true);
     root.removeEventListener("keydown", swallowNavigationKey, true);
+  }
+
+  // Desktop Facebook tells suggested posts apart only by a "Follow" button's
+  // text, which CSS can't match, so video posts with one get an attribute.
+  function setSuggestedVideoMarking(marking) {
+    if (marking === (suggestedVideoObserver !== null)) {
+      return;
+    }
+
+    if (!marking) {
+      suggestedVideoObserver.disconnect();
+      suggestedVideoObserver = null;
+      return;
+    }
+
+    suggestedVideoObserver = new MutationObserver(markSuggestedVideos);
+    suggestedVideoObserver.observe(document.documentElement, { childList: true, subtree: true });
+    markSuggestedVideos();
+  }
+
+  function markSuggestedVideos() {
+    for (const post of document.querySelectorAll(`[data-virtualized="false"]:has(video):not([${SUGGESTED_VIDEO_ATTRIBUTE}])`)) {
+      if ([...post.querySelectorAll('[role="button"]')].some((button) => button.textContent.trim() === "Follow")) {
+        post.setAttribute(SUGGESTED_VIDEO_ATTRIBUTE, "");
+      }
+    }
   }
 
   function swallowScroll(event) {
