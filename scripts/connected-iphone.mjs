@@ -54,10 +54,12 @@ if (iphones.length > 1) {
 
 console.log(deviceIdentifier(iphones[0]));
 
-// devicectl also lists simulators, which the install can't target.
+// devicectl also lists simulators and old paired phones it can't reach,
+// which the install can't target.
 function isIphone(device) {
   return device.hardwareProperties?.reality === "physical"
-    && device.hardwareProperties.productType.startsWith("iPhone");
+    && device.hardwareProperties.productType.startsWith("iPhone")
+    && device.connectionProperties.tunnelState !== "unavailable";
 }
 
 function deviceIdentifier(device) {
