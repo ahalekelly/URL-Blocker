@@ -146,7 +146,8 @@ Per document; `content.js`.
 | --- | --- |
 | `arrival` | `history` after a Back/Forward load or bfcache restore; `referrer` otherwise, becoming the previous URL after each in-page URL change, except a replace, unless it moves a single short video page to another path |
 | screen time | idle (`screenTimeUrl === ""`) or timing a URL since `screenTimeStartedAt`; hidden pages stop timing |
-| `singleVideoLocked` | swallows scroll and arrow keys on a single short video page |
+| `videoLock` | `none`; `singleVideo` swallows scroll, arrow keys, and the video's `ended` event on a single short video page, and an in-place URL change to another path counts as a hop; `videoViewer` swallows the keys and `ended` on X's video viewer, where `content.css` stops the scroll |
+| `autoplayBlocked` | on X, pauses any video that starts more than 10 seconds after the last press on a video (`playIntentAt`); a canceled touch or a wheel clears the press |
 | `silence` | `answered`, `waiting` (no decision since `sinceMs`, counting visible polls), or `covered` |
 | `stopped` | the extension was updated, reloaded, or removed; the script tears itself down and covers the page, asking for a reload |
 

@@ -488,7 +488,15 @@ test("migrates schema 18 states to default short video hiding", () => {
   const state = validStoredState({ ...oldState, schemaVersion: 18, domainLimits: legacyDomainLimits(oldState.domainLimits) }, []);
 
   assert.equal(state.schemaVersion, core.SCHEMA_VERSION);
-  assert.deepEqual(state.shortVideoHiding, { youtube: true, instagram: true, facebook: true, linkedin: true });
+  assert.deepEqual(state.shortVideoHiding, { youtube: true, instagram: true, facebook: true, linkedin: true, x: true });
+});
+
+test("migrates schema 23 states to stop X video autoplay", () => {
+  const oldState = validState([]);
+  const state = validStoredState({ ...oldState, schemaVersion: 23, shortVideoHiding: { youtube: false, instagram: true, facebook: true, linkedin: true } }, []);
+
+  assert.equal(state.schemaVersion, core.SCHEMA_VERSION);
+  assert.deepEqual(state.shortVideoHiding, { youtube: false, instagram: true, facebook: true, linkedin: true, x: true });
 });
 
 test("migrates schema 19 states to the default limit groups", () => {
@@ -601,6 +609,8 @@ test("short video pages follow each site's toggle", () => {
   assert.deepEqual(core.shortVideoPage(state, "https://www.facebook.com/reel/"), { type: "videoFeed", site: "facebook" });
   assert.deepEqual(core.shortVideoPage(state, "https://www.facebook.com/reels-creator"), { type: "sitePage", site: "facebook" });
   assert.deepEqual(core.shortVideoPage(state, "https://www.linkedin.com/feed/"), { type: "sitePage", site: "linkedin" });
+  assert.deepEqual(core.shortVideoPage(state, "https://x.com/someone/status/123/mediaviewer"), { type: "videoViewer", site: "x" });
+  assert.deepEqual(core.shortVideoPage(state, "https://x.com/someone/status/123"), { type: "sitePage", site: "x" });
   assert.deepEqual(core.shortVideoPage(state, "https://www.youtube.com/shorts"), { type: "videoFeed", site: "youtube" });
   assert.deepEqual(core.shortVideoPage(state, "https://www.youtube.com/shorts/"), { type: "videoFeed", site: "youtube" });
   assert.deepEqual(core.shortVideoPage(state, "https://example.com/shorts/abc"), { type: "none" });
@@ -633,6 +643,7 @@ test("short video pages follow their own rule at all hours", () => {
   }
 
   assert.deepEqual(decide(facebookOff, reel, inside), { type: "none" });
+  assert.deepEqual(decide(offSchedule, "https://x.com/someone/status/123/mediaviewer", inside), { type: "none" });
   assert.deepEqual(decide({ ...facebookOff, schedule: { type: "always" } }, reel, inside), { type: "match", reason: "schedule" });
   assert.deepEqual(decide(hardScheduled, reel, outside), { type: "match", reason: "hardSchedule" });
   assert.deepEqual(decide(allowed, "https://www.youtube.com/shorts", inside), { type: "none" });

@@ -46,7 +46,7 @@ test("content script marks short video pages and locks single short videos", asy
   await page.dispatch("currententrychange");
 
   assert.equal(page.documentElement.attributes["data-url-blocker-path"], "/reel/123");
-  assert.equal(page.documentElement.attributes["data-url-blocker-single-short-video"], "true");
+  assert.equal(page.documentElement.attributes["data-url-blocker-single-short-video"], "");
 
   const swallowed = [];
   const event = (key) => ({
@@ -116,6 +116,13 @@ async function runContentScript(url, options = {}) {
     },
     removeAttribute(name) {
       delete this.attributes[name];
+    },
+    toggleAttribute(name, force) {
+      if (force) {
+        this.attributes[name] = "";
+      } else {
+        delete this.attributes[name];
+      }
     },
     append(child) {
       this.children.push(child);

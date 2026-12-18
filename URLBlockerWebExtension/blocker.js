@@ -3,7 +3,8 @@
 
   const STATE_KEY = "blockerState";
   const BLOCKED_PAGE_HTML_KEY = "blockedPageHtml";
-  const SCHEMA_VERSION = 23;
+  const SCHEMA_VERSION = 24;
+  const SHORT_VIDEO_PAGES_SCHEMA_VERSION = 23;
   const ALLOWED_PAGES_SCHEMA_VERSION = 22;
   const OPEN_PAGES_SCHEMA_VERSION = 21;
   const SHARED_LIMIT_GROUPS_SCHEMA_VERSION = 20;
@@ -62,13 +63,15 @@
     youtube: "youtube.com",
     instagram: "instagram.com",
     facebook: "facebook.com",
-    linkedin: "linkedin.com"
+    linkedin: "linkedin.com",
+    x: "x.com"
   };
-  const DEFAULT_SHORT_VIDEO_HIDING = { youtube: true, instagram: true, facebook: true, linkedin: true };
+  const DEFAULT_SHORT_VIDEO_HIDING = { youtube: true, instagram: true, facebook: true, linkedin: true, x: true };
   // Short video pages per site, first match wins. A redirect target shows a
   // single video without a swipe feed. An "inPlace" single video keeps its
-  // URL, and content.js locks navigation to the next one. A feed has no
-  // single video to open.
+  // URL, and content.js locks navigation to the next one. A "viewer" opens
+  // like any site page, with the same lock. A feed has no single video to
+  // open.
   const SHORT_VIDEO_PAGES = {
     youtube: [
       { type: "redirect", pathPattern: /^\/shorts\/([A-Za-z0-9_-]+)\/?$/, target: (id) => `/watch?v=${id}` },
@@ -83,7 +86,8 @@
       { type: "inPlace", pathPattern: /^\/reel\/[0-9]+\/?$/ },
       { type: "feed", pathPattern: /^\/reel\/?$/ }
     ],
-    linkedin: []
+    linkedin: [],
+    x: [{ type: "viewer", pathPattern: /^\/[A-Za-z0-9_]+\/status\/[0-9]+\/mediaviewer\/?$/ }]
   };
   // Android apps that open a blocklist site's home feed.
   const APP_SITE_DOMAINS = {
@@ -406,6 +410,7 @@
       SETTINGS_DELAY_SCHEMA_VERSION,
       SETTINGS_DELAY_MODE_SCHEMA_VERSION,
       SCHEMA_VERSION,
+      SHORT_VIDEO_PAGES_SCHEMA_VERSION,
       ALLOWED_PAGES_SCHEMA_VERSION,
       OPEN_PAGES_SCHEMA_VERSION,
       SHARED_LIMIT_GROUPS_SCHEMA_VERSION,
@@ -472,7 +477,17 @@
   }
 
   function storedStateWithCurrentShape(rawState) {
-    if (rawState.schemaVersion === SCHEMA_VERSION || rawState.schemaVersion === ALLOWED_PAGES_SCHEMA_VERSION) {
+    if (rawState.schemaVersion === SCHEMA_VERSION) {
+      return rawState;
+    }
+
+    const state = storedStateWithShortVideoPagesVersionShape(rawState);
+
+    return isPlainObject(state.shortVideoHiding) ? { ...state, shortVideoHiding: { ...state.shortVideoHiding, x: true } } : state;
+  }
+
+  function storedStateWithShortVideoPagesVersionShape(rawState) {
+    if (rawState.schemaVersion === SHORT_VIDEO_PAGES_SCHEMA_VERSION || rawState.schemaVersion === ALLOWED_PAGES_SCHEMA_VERSION) {
       return rawState;
     }
 
@@ -1324,6 +1339,7 @@
       }
       case "none":
       case "sitePage":
+      case "videoViewer":
         break;
       default:
         throw new Error(`Unknown short video page: ${shortVideo.type}`);
@@ -1516,6 +1532,8 @@
           return { type: "singleVideoRedirect", site, url: `${url.origin}${page.target(match[1])}` };
         case "inPlace":
           return { type: "singleVideo", site };
+        case "viewer":
+          return { type: "videoViewer", site };
         case "feed":
           return { type: "videoFeed", site };
         default:
@@ -2151,6 +2169,7 @@
   function stateKeys(schemaVersion) {
     switch (schemaVersion) {
       case SCHEMA_VERSION:
+      case SHORT_VIDEO_PAGES_SCHEMA_VERSION:
       case ALLOWED_PAGES_SCHEMA_VERSION:
         return ["schemaVersion", "entries", "blockedPageHtml", "schedule", "hardSchedule", "limitReset", "settingsDelay", "shortVideoHiding", "allowedPages", "limitGroups", "domainLimits"];
       case OPEN_PAGES_SCHEMA_VERSION:

@@ -742,6 +742,7 @@ function optionsDocument() {
     "hideInstagramReelsInput",
     "hideFacebookReelsInput",
     "hideLinkedInVideosInput",
+    "stopXVideoAutoplayInput",
     "settingsActivationText",
     "errorSummary",
     "screenTimeRows",

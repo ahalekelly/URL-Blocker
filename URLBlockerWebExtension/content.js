@@ -8,7 +8,8 @@
   const PATH_ATTRIBUTE = "data-url-blocker-path";
   const SINGLE_SHORT_VIDEO_ATTRIBUTE = "data-url-blocker-single-short-video";
   const SUGGESTED_VIDEO_ATTRIBUTE = "data-url-blocker-suggested-video";
-  const SINGLE_VIDEO_NAVIGATION_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp"]);
+  const SINGLE_VIDEO_NAVIGATION_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "j", "k"]);
+  const PLAY_INTENT_MS = 10 * 1000;
   const SILENT_POLLS_BEFORE_COVER = 2;
   const NO_REPLY = "URL Blocker isn't responding.";
   const COVER_ID = "url-blocker-cover";
@@ -31,8 +32,13 @@
     "text-align: center",
     "white-space: pre-line"
   ].map((rule) => `${rule} !important`).join("; ");
-  let singleVideoLocked = false;
+  // none, singleVideo (a page that blocks a hop to the next video), or
+  // videoViewer (a page that stays on its video, with content.css stopping
+  // its scroll).
+  let videoLock = "none";
   let suggestedVideoObserver = null;
+  let autoplayBlocked = false;
+  let playIntentAt = 0;
   let currentPageUrl = location.href;
   // Back/Forward reloads a page with the referrer of the document's first
   // load, which on SPAs is the outside link that opened an earlier page.
@@ -76,7 +82,7 @@
         // slug, so a replace keeps the page's referrer. Facebook moves to the
         // next reel with a replace, so leaving a single short video for
         // another path counts as a hop.
-        if (event.navigationType === "replace" && !(singleVideoLocked && pathChanged(currentPageUrl, location.href))) {
+        if (event.navigationType === "replace" && !(videoLock === "singleVideo" && pathChanged(currentPageUrl, location.href))) {
           currentPageUrl = location.href;
         }
 
@@ -119,8 +125,9 @@
     }
 
     stopped = true;
-    setSingleVideoLock(false);
+    setVideoLock("none");
     setSuggestedVideoMarking(false);
+    setAutoplayBlocking(false);
     root.clearInterval(pollId);
     showCover("URL Blocker stopped running on this page.\nReload the page to continue.");
   }
@@ -344,43 +351,82 @@
       case "none":
         html.removeAttribute(SHORT_VIDEO_SITE_ATTRIBUTE);
         html.removeAttribute(PATH_ATTRIBUTE);
-        setSingleVideoLock(false);
+        setVideoLock("none");
         setSuggestedVideoMarking(false);
+        setAutoplayBlocking(false);
         return;
       case "sitePage":
       case "videoFeed":
       case "singleVideo":
+      case "videoViewer":
         html.setAttribute(SHORT_VIDEO_SITE_ATTRIBUTE, shortVideo.site);
         html.setAttribute(PATH_ATTRIBUTE, path);
-        setSingleVideoLock(shortVideo.type === "singleVideo");
+        setVideoLock(shortVideo.type === "singleVideo" || shortVideo.type === "videoViewer" ? shortVideo.type : "none");
         setSuggestedVideoMarking(shortVideo.site === "facebook");
+        setAutoplayBlocking(shortVideo.site === "x");
         return;
       default:
         throw new Error(`Unknown short video handling: ${shortVideo.type}`);
     }
   }
 
-  // On a single short video page, wheel, swipe, and arrow keys would move to
-  // the next video, so they are swallowed before the page sees them.
-  function setSingleVideoLock(locked) {
-    if (locked === singleVideoLocked) {
+  // On a locked video page, arrow keys and the video ending would move to the
+  // next video, and on a single short video so would wheel and swipe, so they
+  // are swallowed before the page sees them.
+  function setVideoLock(lock) {
+    if (lock === videoLock) {
       return;
     }
 
-    singleVideoLocked = locked;
+    videoLock = lock;
 
-    if (locked) {
-      document.documentElement.setAttribute(SINGLE_SHORT_VIDEO_ATTRIBUTE, "true");
-      root.addEventListener("wheel", swallowScroll, { capture: true, passive: false });
-      root.addEventListener("touchmove", swallowScroll, { capture: true, passive: false });
-      root.addEventListener("keydown", swallowNavigationKey, true);
+    const scrollMethod = lock === "singleVideo" ? "addEventListener" : "removeEventListener";
+    const method = lock === "none" ? "removeEventListener" : "addEventListener";
+
+    document.documentElement.toggleAttribute(SINGLE_SHORT_VIDEO_ATTRIBUTE, lock !== "none");
+    root[scrollMethod]("wheel", swallowScroll, { capture: true, passive: false });
+    root[scrollMethod]("touchmove", swallowScroll, { capture: true, passive: false });
+    root[method]("keydown", swallowNavigationKey, true);
+    root[method]("ended", swallowEnded, true);
+  }
+
+  // X plays videos as they scroll into view. A video may start only soon
+  // after a press on a video; a touch that turns into a scroll cancels it.
+  function setAutoplayBlocking(blocking) {
+    if (blocking === autoplayBlocked) {
       return;
     }
 
-    document.documentElement.removeAttribute(SINGLE_SHORT_VIDEO_ATTRIBUTE);
-    root.removeEventListener("wheel", swallowScroll, true);
-    root.removeEventListener("touchmove", swallowScroll, true);
-    root.removeEventListener("keydown", swallowNavigationKey, true);
+    autoplayBlocked = blocking;
+
+    const method = blocking ? "addEventListener" : "removeEventListener";
+
+    root[method]("pointerdown", notePlayIntent, true);
+    root[method]("pointercancel", clearPlayIntent, true);
+    root[method]("wheel", clearPlayIntent, true);
+    root[method]("play", pauseAutoplay, true);
+
+    if (blocking) {
+      clearPlayIntent();
+      document.querySelectorAll("video").forEach((video) => video.pause());
+    }
+  }
+
+  // Player controls cover the video, so look through them.
+  function notePlayIntent(event) {
+    if (document.elementsFromPoint(event.clientX, event.clientY).some((element) => element.tagName === "VIDEO")) {
+      playIntentAt = Date.now();
+    }
+  }
+
+  function clearPlayIntent() {
+    playIntentAt = 0;
+  }
+
+  function pauseAutoplay(event) {
+    if (event.target.tagName === "VIDEO" && Date.now() - playIntentAt > PLAY_INTENT_MS) {
+      event.target.pause();
+    }
   }
 
   // Desktop Facebook tells suggested posts apart only by a "Follow" button's
@@ -411,6 +457,10 @@
 
   function swallowScroll(event) {
     event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+
+  function swallowEnded(event) {
     event.stopImmediatePropagation();
   }
 

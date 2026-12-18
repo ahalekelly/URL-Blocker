@@ -191,7 +191,7 @@ test("checkPage blocks feeds and lets outside links through while restricted", a
   const controller = createBackgroundController(api);
 
   assert.deepEqual(await controller.handleMessage(checkPageMessage("https://x.com/home"), { tab: { id: 7 } }), { type: "redirected" });
-  assert.deepEqual(await controller.handleMessage(checkPageMessage("https://x.com/status/1"), { tab: { id: 8 } }), { type: "allowed", shortVideo: { type: "none" } });
+  assert.deepEqual(await controller.handleMessage(checkPageMessage("https://x.com/status/1"), { tab: { id: 8 } }), { type: "allowed", shortVideo: { type: "sitePage", site: "x" } });
   assert.deepEqual(await controller.handleMessage(checkPageMessage("https://x.com/status/2", "https://x.com/status/1"), { tab: { id: 8 } }), { type: "redirected" });
   assert.deepEqual(api.updatedTabs, [
     { tabId: 7, url: blockedUrl("https://x.com/home", "schedule") },
@@ -370,7 +370,7 @@ test("checkPage reports short video hiding for allowed pages", async () => {
   });
   assert.deepEqual(await controller.handleMessage(checkPageMessage("https://x.com/home"), { tab: { id: 7 } }), {
     type: "allowed",
-    shortVideo: { type: "none" }
+    shortVideo: { type: "sitePage", site: "x" }
   });
 });
 

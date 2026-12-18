@@ -93,3 +93,8 @@ html[data-url-blocker-short-video="linkedin"] .feed-shared-update-v2:has([class*
 html[data-url-blocker-short-video="linkedin"] [data-view-name*="video-carousel"] {
   display: none !important;
 }
+
+/* X: the video viewer's swipe feed. content.js stops keys and auto-advance from moving to the next video. */
+html[data-url-blocker-short-video="x"][data-url-blocker-single-short-video] [data-immersive-viewer] .snap-y {
+  overflow-y: hidden !important;
+}
