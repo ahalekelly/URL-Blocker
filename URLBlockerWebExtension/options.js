@@ -84,7 +84,7 @@
     instagram: document.getElementById("hideInstagramReelsInput"),
     facebook: document.getElementById("hideFacebookReelsInput"),
     linkedin: document.getElementById("hideLinkedInVideosInput"),
-    x: document.getElementById("stopXVideoAutoplayInput")
+    x: document.getElementById("lockXVideosInput")
   };
   const settingsActivationText = document.getElementById("settingsActivationText");
   const errorSummary = document.getElementById("errorSummary");

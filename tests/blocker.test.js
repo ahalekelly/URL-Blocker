@@ -491,7 +491,7 @@ test("migrates schema 18 states to default short video hiding", () => {
   assert.deepEqual(state.shortVideoHiding, { youtube: true, instagram: true, facebook: true, linkedin: true, x: true });
 });
 
-test("migrates schema 23 states to stop X video autoplay", () => {
+test("migrates schema 23 states to lock X videos", () => {
   const oldState = validState([]);
   const state = validStoredState({ ...oldState, schemaVersion: 23, shortVideoHiding: { youtube: false, instagram: true, facebook: true, linkedin: true } }, []);
 

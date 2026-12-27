@@ -9,7 +9,6 @@
   const SINGLE_SHORT_VIDEO_ATTRIBUTE = "data-url-blocker-single-short-video";
   const SUGGESTED_VIDEO_ATTRIBUTE = "data-url-blocker-suggested-video";
   const SINGLE_VIDEO_NAVIGATION_KEYS = new Set(["ArrowDown", "ArrowUp", "PageDown", "PageUp", "j", "k"]);
-  const PLAY_INTENT_MS = 10 * 1000;
   const SILENT_POLLS_BEFORE_COVER = 2;
   const NO_REPLY = "URL Blocker isn't responding.";
   const COVER_ID = "url-blocker-cover";
@@ -37,8 +36,6 @@
   // its scroll).
   let videoLock = "none";
   let suggestedVideoObserver = null;
-  let autoplayBlocked = false;
-  let playIntentAt = 0;
   let currentPageUrl = location.href;
   // Back/Forward reloads a page with the referrer of the document's first
   // load, which on SPAs is the outside link that opened an earlier page.
@@ -127,7 +124,6 @@
     stopped = true;
     setVideoLock("none");
     setSuggestedVideoMarking(false);
-    setAutoplayBlocking(false);
     root.clearInterval(pollId);
     showCover("URL Blocker stopped running on this page.\nReload the page to continue.");
   }
@@ -353,7 +349,6 @@
         html.removeAttribute(PATH_ATTRIBUTE);
         setVideoLock("none");
         setSuggestedVideoMarking(false);
-        setAutoplayBlocking(false);
         return;
       case "sitePage":
       case "videoFeed":
@@ -363,7 +358,6 @@
         html.setAttribute(PATH_ATTRIBUTE, path);
         setVideoLock(shortVideo.type === "singleVideo" || shortVideo.type === "videoViewer" ? shortVideo.type : "none");
         setSuggestedVideoMarking(shortVideo.site === "facebook");
-        setAutoplayBlocking(shortVideo.site === "x");
         return;
       default:
         throw new Error(`Unknown short video handling: ${shortVideo.type}`);
@@ -388,45 +382,6 @@
     root[scrollMethod]("touchmove", swallowScroll, { capture: true, passive: false });
     root[method]("keydown", swallowNavigationKey, true);
     root[method]("ended", swallowEnded, true);
-  }
-
-  // X plays videos as they scroll into view. A video may start only soon
-  // after a press on a video; a touch that turns into a scroll cancels it.
-  function setAutoplayBlocking(blocking) {
-    if (blocking === autoplayBlocked) {
-      return;
-    }
-
-    autoplayBlocked = blocking;
-
-    const method = blocking ? "addEventListener" : "removeEventListener";
-
-    root[method]("pointerdown", notePlayIntent, true);
-    root[method]("pointercancel", clearPlayIntent, true);
-    root[method]("wheel", clearPlayIntent, true);
-    root[method]("play", pauseAutoplay, true);
-
-    if (blocking) {
-      clearPlayIntent();
-      document.querySelectorAll("video").forEach((video) => video.pause());
-    }
-  }
-
-  // Player controls cover the video, so look through them.
-  function notePlayIntent(event) {
-    if (document.elementsFromPoint(event.clientX, event.clientY).some((element) => element.tagName === "VIDEO")) {
-      playIntentAt = Date.now();
-    }
-  }
-
-  function clearPlayIntent() {
-    playIntentAt = 0;
-  }
-
-  function pauseAutoplay(event) {
-    if (event.target.tagName === "VIDEO" && Date.now() - playIntentAt > PLAY_INTENT_MS) {
-      event.target.pause();
-    }
   }
 
   // Desktop Facebook tells suggested posts apart only by a "Follow" button's
