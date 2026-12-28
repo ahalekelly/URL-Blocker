@@ -4,6 +4,8 @@ SHELL := /bin/zsh
 PROJECT := URLBlocker.xcodeproj
 IOS_SCHEME := URLBlockerIOS
 MACOS_SCHEME := URLBlockerMac
+# Waits for other projects' builds, because the MacBook's memory fits one at a time.
+XCODEBUILD := lockf -k $(HOME)/Library/Caches/agent-builds.lock xcodebuild
 
 IOS_DERIVED_DATA ?= /tmp/urlblocker_ios_build
 IOS_APP := $(IOS_DERIVED_DATA)/Build/Products/Release-iphoneos/URLBlockerIOS.app
@@ -90,7 +92,7 @@ android-install: android-build
 	"$(ADB)" install -r "$(ANDROID_APK)"
 
 ios-build:
-	xcodebuild \
+	$(XCODEBUILD) \
 	  -quiet \
 	  -hideShellScriptEnvironment \
 	  -project "$(PROJECT)" \
@@ -107,7 +109,7 @@ ios-build:
 	  build
 
 ios-build-unsigned:
-	xcodebuild \
+	$(XCODEBUILD) \
 	  -quiet \
 	  -hideShellScriptEnvironment \
 	  -project "$(PROJECT)" \
@@ -140,7 +142,7 @@ ios-install: ios-build
 	xcrun devicectl device install app --device "$$device" "$(IOS_APP)"
 
 macos-build:
-	xcodebuild \
+	$(XCODEBUILD) \
 	  -quiet \
 	  -hideShellScriptEnvironment \
 	  -project "$(PROJECT)" \
