@@ -31,6 +31,10 @@ test("keeps install-time permissions aligned with default blocked pages", () => 
   ], manifest.host_permissions);
 });
 
+test("lets users grant access to websites outside the default blocked pages", () => {
+  assert.deepEqual(manifest.optional_host_permissions, ["*://*/*"]);
+});
+
 test("keeps default entries locked but configurable", () => {
   const defaultEntry = core.emptyState(defaultBlockedPages.slice(0, 1)).entries[0];
   const disabledState = core.validateState({
